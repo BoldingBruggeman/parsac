@@ -443,9 +443,9 @@ class Simulation(core.Runner):
                 " for its contents to vary when changing parameters."
             )
 
-        name = f"{self.name}:{output_file}:{output_expression}={obs_file.relative_to(self.setup_dir)}"
+        output_id = f"{self.name}:{output_file}:{output_expression}"
 
-        self.logger.debug(f"Reading observations for variable {name} from {obs_file}.")
+        self.logger.debug(f"Reading observations for variable {output_id} from {obs_file}.")
         if not obs_file.is_file():
             raise Exception(f"{obs_file} is not a file.")
         if obs_file.suffix == ".nc":
@@ -482,7 +482,7 @@ class Simulation(core.Runner):
 
         if not valid.any():
             self.logger.warning(
-                f"{name}: skipping because {obs_file} has no observations in "
+                f"{output_id}: skipping because {obs_file} has no observations in "
                 f" simulated interval {obs_start} - {self.stop_time}."
             )
             return None
@@ -494,6 +494,11 @@ class Simulation(core.Runner):
         if sds is not None:
             sds = sds[valid]
 
+        try:
+            obs_file = obs_file.relative_to(self.setup_dir)
+        except ValueError:
+            pass
+        name = f"{output_id}={obs_file}"
         self.outputs.append(Output(name, output_file, output_expression, times, zs))
         return core.Comparison(name, self, values, sd=sds)
 
