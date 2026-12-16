@@ -370,7 +370,6 @@ def run_program(
                 break
             logger.debug(line.rstrip("\n"))
     stdout_data, _ = proc.communicate()
-    print(stdout_data)
 
     elapsed = timeit.default_timer() - time_start
     logger.debug(f"Model run took {elapsed:.1f} s.")
