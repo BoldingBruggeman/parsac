@@ -129,7 +129,7 @@ class OutputExtractor:
             time_vals = wrappednc["time"]
             numtimes = netCDF4.date2num(output.times, time_units)
             assert isinstance(numtimes, np.ndarray)
-            assert (
+            assert numtimes.size == 1 or (
                 np.diff(numtimes).min() >= 0
             ), "Observation times are not strictly increasing."
             iright = time_vals.searchsorted(numtimes)
