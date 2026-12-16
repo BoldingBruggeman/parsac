@@ -9,6 +9,7 @@ import subprocess
 import types
 import enum
 import shutil
+import collections.abc
 
 import numpy as np
 import netCDF4
@@ -369,6 +370,7 @@ def run_program(
                 break
             logger.debug(line.rstrip("\n"))
     stdout_data, _ = proc.communicate()
+    print(stdout_data)
 
     elapsed = timeit.default_timer() - time_start
     logger.debug(f"Model run took {elapsed:.1f} s.")
@@ -378,7 +380,7 @@ def run_program(
         raise Exception(f"{exe} returned non-zero code {proc.returncode}.", last_output)
 
 
-class YAMLFile:
+class YAMLFile(collections.abc.MutableMapping):
     """A dictionary-like interface to a YAML file.
     The file is parsed when the object is created.
     The data can subsequently be accessed using the ``[]`` operator,
@@ -428,3 +430,35 @@ class YAMLFile:
                 if comp not in target:
                     target[comp] = {}
                 target = target[comp]
+
+    def __delitem__(self, key: str) -> None:
+        path_comps = key.split("/")
+        target = self._data
+        ilast = len(path_comps) - 1
+        for i, comp in enumerate(path_comps):
+            if comp == "":
+                continue
+            if not isinstance(target, dict):
+                raise KeyError(f"Key {key} not found in {self.file}.")
+            if i == ilast:
+                del target[comp]
+            else:
+                target = target[comp]
+
+    def __iter__(self):
+        def dict_items(d, prefix=""):
+            if isinstance(d, dict):
+                for k, v in d.items():
+                    key = prefix + k
+                    if isinstance(v, dict) and v:
+                        yield from dict_items(v, prefix=key + "/")
+                    else:
+                        yield key
+
+        yield from dict_items(self._data)
+
+    def __len__(self):
+        return sum(1 for _ in self)
+
+    def __hash__(self):
+        return hash(self.file)

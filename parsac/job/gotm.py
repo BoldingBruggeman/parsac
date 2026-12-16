@@ -337,6 +337,7 @@ class Simulation(core.Runner):
         gotmyaml = util.YAMLFile(setup_dir / fn)
         self.start_time: datetime.datetime = gotmyaml["time/start"]
         self.stop_time: datetime.datetime = gotmyaml["time/stop"]
+        self.load_restart = gotmyaml.get("restart/load", False)
 
         self.parsed_yaml: dict[Path, util.YAMLFile] = {}
 
@@ -513,6 +514,8 @@ class Simulation(core.Runner):
                 symlink=self.symlink,
                 logger=self.logger,
             )
+            if self.load_restart:
+                shutil.copy(self.setup_dir / "restart.nc", work_dir / "restart.nc.ori")
 
             self.parsed_yaml.clear()
             for _, file, _ in self.parameters:
@@ -521,6 +524,9 @@ class Simulation(core.Runner):
                     bck = util.backup_file(local_file)
                     self.logger.info(f"Backed up {file} to {bck.name}.")
                     self.parsed_yaml[file] = util.YAMLFile(local_file)
+
+        if self.load_restart:
+            shutil.copy(work_dir / "restart.nc.ori", work_dir / "restart.nc")
 
         return work_dir, new
 
