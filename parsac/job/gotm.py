@@ -647,7 +647,7 @@ def read_profiles(
             items = line[20:].rstrip("\n").split()
             n = int(items[0])
             up = int(items[1]) == 1
-            for i in range(n):
+            while n > 0:
                 line = f.readline()
                 iline += 1
                 if line.startswith("#"):
@@ -657,4 +657,5 @@ def read_profiles(
                 assert ncol is None or len(items) == ncol
                 values.append(float(items[column]))
                 dts.append(dt)
+                n -= 1
     return dts, np.array(values), np.array(zs)
