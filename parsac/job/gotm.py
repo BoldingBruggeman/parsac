@@ -37,7 +37,7 @@ class Output(NamedTuple):
 class OutputPlotter(optimize.ComparisonPlotter):
     """This class encapsulates the model output and observations necessary to
     produce a comparison plot for single variable. It also provides one method
-    `plot` to plot the data in a matplotlib axes object.
+    :meth:`plot` to plot the data in a matplotlib axes object.
 
     Instances of this class will be created in workers and then pickled to be
     sent to the main process for plotting. Therefore, all its attributes must
