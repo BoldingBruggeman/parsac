@@ -458,6 +458,3 @@ class YAMLFile(collections.abc.MutableMapping):
 
     def __len__(self):
         return sum(1 for _ in self)
-
-    def __hash__(self):
-        return hash(self.file)
