@@ -560,12 +560,14 @@ class Simulation(core.Runner):
     ) -> Mapping[str, Any]:
         work_dir, _ = self.prepare_work_dir(work_dir)
 
+        update_yaml: set[Path] = set()
         for name, file, path in self.parameters:
             if name in name2value:
                 yaml = self.parsed_yaml[file]
                 yaml[path] = name2value[name]
-        for yaml in self.parsed_yaml.values():
-            yaml.save()
+                update_yaml.add(file)
+        for file in update_yaml:
+            self.parsed_yaml[file].save()
 
         util.run_program(
             self.executable,
