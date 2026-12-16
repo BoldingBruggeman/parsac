@@ -327,9 +327,9 @@ class Simulation(core.Runner):
         self.parameters: list[tuple[str, Path, str]] = []
         self.outputs: list[Output] = []
         self.output2extractor: dict[str, OutputExtractor] = {}
-        self.args = args
+        self.args = tuple(args)
 
-        for fn in args:
+        for fn in self.args:
             if not fn.startswith("-"):
                 break
         else:
