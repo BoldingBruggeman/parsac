@@ -273,11 +273,11 @@ class Simulation(core.Runner):
     Call :meth:`get_parameter` to select a configurable
     parameter from a YAML file. This parameter can subsequently be targeted in
     optimization or sensitivity analysis.
-    
+
     Call :meth:`request_comparison` to link a model output to observations.
     This can subsequently contribute to the objective function (likelihood)
     when performing optimization.
-    
+
     Call :meth:`record_output` to record specific model outputs. These serve
     as target metrics to assess the sensitivity of when performing sensitivity
     analysis. When performing optimization, these outputs will be recorded as
@@ -292,6 +292,7 @@ class Simulation(core.Runner):
         exclude_files: Iterable[str] = ("*.nc", "*.cache"),
         exclude_dirs: Iterable[str] = ("*",),
         args: Iterable[str] = (),
+        args_per_run: Iterable[Iterable[str]] = ((),),
         **kwargs: Any,
     ):
         """
@@ -305,7 +306,17 @@ class Simulation(core.Runner):
                 working directory
             exclude_dirs: patterns to exclude directories from being copied to
                 the working directory
-            args: additional arguments to pass to the GOTM executable
+            args: additional arguments to pass to the GOTM executable. This can
+                include the (relative) path to the GOTM configuration file,
+                which defaults to "gotm.yaml".
+            args_per_run: additional arguments to pass to the GOTM executable for
+                each individual run. Use this argument to perform multiple GOTM runs
+                in serial, each starting from the restart file of the previous run.
+                Arguments specified in ``args`` will be prepended to the run-specific
+                arguments passed here. Typically, the different runs will use different
+                GOTM configuration files, which can be specified for each run
+                individually here (NB all but the first should then have restart/load
+                set to `True`).
             kwargs: additional keyword arguments to pass to the parent class
                 :class:`parsac.core.Runner`.
         """
@@ -327,17 +338,25 @@ class Simulation(core.Runner):
         self.parameters: list[tuple[str, Path, str]] = []
         self.outputs: list[Output] = []
         self.output2extractor: dict[str, OutputExtractor] = {}
-        self.args = tuple(args)
 
-        for fn in self.args:
-            if not fn.startswith("-"):
-                break
-        else:
-            fn = "gotm.yaml"
-        gotmyaml = util.YAMLFile(setup_dir / fn)
-        self.start_time: datetime.datetime = gotmyaml["time/start"]
-        self.stop_time: datetime.datetime = gotmyaml["time/stop"]
-        self.load_restart = gotmyaml.get("restart/load", False)
+        # Gather arguments for each GOTM run
+        shared_args = tuple(args)
+        self.run_args: list[tuple[str, ...]] = []
+        for run_args in args_per_run:
+            self.run_args.append(shared_args + tuple(run_args))
+
+        def _get_gotm_yaml(args):
+            for fn in args:
+                if not fn.startswith("-"):
+                    return fn
+            return "gotm.yaml"
+
+        gotm_yaml = util.YAMLFile(setup_dir / _get_gotm_yaml(self.run_args[0]))
+        self.load_restart = gotm_yaml.get("restart/load", False)
+        self.start_time: datetime.datetime = gotm_yaml["time/start"]
+        if len(self.run_args) > 1:
+            gotm_yaml = util.YAMLFile(setup_dir / _get_gotm_yaml(self.run_args[-1]))
+        self.stop_time: datetime.datetime = gotm_yaml["time/stop"]
 
         self.parsed_yaml: dict[Path, util.YAMLFile] = {}
 
@@ -445,7 +464,9 @@ class Simulation(core.Runner):
 
         output_id = f"{self.name}:{output_file}:{output_expression}"
 
-        self.logger.debug(f"Reading observations for variable {output_id} from {obs_file}.")
+        self.logger.debug(
+            f"Reading observations for variable {output_id} from {obs_file}."
+        )
         if not obs_file.is_file():
             raise Exception(f"{obs_file} is not a file.")
         if obs_file.suffix == ".nc":
@@ -574,13 +595,14 @@ class Simulation(core.Runner):
         for file in update_yaml:
             self.parsed_yaml[file].save()
 
-        util.run_program(
-            self.executable,
-            work_dir,
-            logger=self.logger,
-            show_output=show_output,
-            args=self.args,
-        )
+        for args in self.run_args:
+            util.run_program(
+                self.executable,
+                work_dir,
+                logger=self.logger,
+                show_output=show_output,
+                args=args,
+            )
 
         outputpath2nc: dict[Path, util.NcDict] = {}
         for output in self.outputs:
